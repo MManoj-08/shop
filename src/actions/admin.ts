@@ -1,10 +1,32 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { PAY_WINDOW_MIN } from "@/lib/payments";
+
+// Back to the product list, keeping the search, with a short confirmation.
+async function productsBack(kind: "saved" | "error", message: string): Promise<never> {
+  const ref = (await headers()).get("referer");
+  const params = new URLSearchParams();
+  if (ref) {
+    try {
+      const u = new URL(ref);
+      if (u.pathname === "/admin/products") {
+        u.searchParams.forEach((v, k) => {
+          if (k !== "saved" && k !== "error") params.set(k, v);
+        });
+      }
+    } catch {
+      /* ignore a bad referer */
+    }
+  }
+  params.set(kind, message);
+  redirect(`/admin/products?${params.toString()}`);
+}
 
 export async function toggleStock(formData: FormData) {
   await requireAdmin();
@@ -13,6 +35,7 @@ export async function toggleStock(formData: FormData) {
   if (!p) return;
   await db.product.update({ where: { id }, data: { inStock: !p.inStock } });
   revalidatePath("/admin/products");
+  await productsBack("saved", "Stock updated.");
 }
 
 export async function setStock(formData: FormData) {
@@ -21,18 +44,20 @@ export async function setStock(formData: FormData) {
   const inStock = formData.get("inStock") === "1";
   await db.product.update({ where: { id }, data: { inStock } });
   revalidatePath("/admin/products");
+  await productsBack("saved", inStock ? "Marked in stock." : "Marked out of stock.");
 }
 
 export async function updatePrice(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id"));
   const rupees = Number(formData.get("price"));
-  if (!Number.isFinite(rupees) || rupees <= 0) return;
+  if (!Number.isFinite(rupees) || rupees <= 0) await productsBack("error", "Enter a price above zero.");
   await db.productVariant.update({
     where: { id },
     data: { pricePaise: Math.round(rupees * 100) },
   });
   revalidatePath("/admin/products");
+  await productsBack("saved", "Price saved.");
 }
 
 const UNITS = ["KG", "GRAM", "PIECE", "PACK", "DOZEN", "LITRE", "BUNCH"] as const;
@@ -42,9 +67,13 @@ export async function updateSize(formData: FormData) {
   const id = String(formData.get("id"));
   const quantity = Number(formData.get("quantity"));
   const unit = z.enum(UNITS).safeParse(formData.get("unit"));
-  if (!Number.isFinite(quantity) || quantity <= 0 || !unit.success) return;
+  if (!Number.isFinite(quantity) || quantity <= 0 || !unit.success) {
+    await productsBack("error", "Enter a size above zero.");
+  }
+  if (!unit.success) return;
   await db.productVariant.update({ where: { id }, data: { quantity, unit: unit.data } });
   revalidatePath("/admin/products");
+  await productsBack("saved", "Size saved.");
 }
 
 const STATUSES = ["PLACED", "ACCEPTED", "PACKED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
@@ -90,7 +119,12 @@ export async function rejectPayment(formData: FormData) {
   if (!pay || pay.status !== "PENDING" || !pay.utr || pay.order.status !== "PLACED") return;
   await db.payment.update({
     where: { id: pay.id },
-    data: { utr: null, utrSubmittedAt: null, payBy: new Date(Date.now() + PAY_WINDOW_MIN * 60_000) },
+    data: {
+      utr: null,
+      utrSubmittedAt: null,
+      utrAttempts: 0,
+      payBy: new Date(Date.now() + PAY_WINDOW_MIN * 60_000),
+    },
   });
   revalidatePath("/admin/orders");
 }
@@ -116,7 +150,9 @@ const newProduct = z.object({
 
 export async function createProduct(formData: FormData) {
   await requireAdmin();
-  const d = newProduct.parse(Object.fromEntries(formData));
+  const parsed = newProduct.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) await productsBack("error", parsed.error.issues[0]?.message ?? "Check the product details.");
+  const d = parsed.data!;
   const base = d.nameEn.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
   const slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
   await db.product.create({
@@ -132,4 +168,5 @@ export async function createProduct(formData: FormData) {
     },
   });
   revalidatePath("/admin/products");
+  await productsBack("saved", "Product added.");
 }

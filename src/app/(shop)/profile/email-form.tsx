@@ -30,8 +30,8 @@ export function EmailForm({ email }: { email: string }) {
         </button>
       </div>
       {!email && <p className="text-sm text-amber-700">Add your email so you can reset your password if you forget it.</p>}
-      {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      {state.ok && <p className="text-sm font-medium text-green-700">Saved ✓</p>}
+      {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
+      {state.ok && <p role="status" className="text-sm font-medium text-green-700">Saved ✓</p>}
     </form>
   );
 }

@@ -108,10 +108,10 @@ export default async function OrderPage(props: PageProps<"/orders/[id]">) {
       )}
 
       {order.status !== "CANCELLED" && (
-        <ol className="flex justify-between text-center text-xs">
+        <ol className="flex gap-4 overflow-x-auto pb-1 text-xs sm:justify-between">
           {STEPS.map((s, i) => (
-            <li key={s} className={i <= step ? "font-semibold text-green-700" : "text-stone-400"}>
-              <div className={`mx-auto mb-1 h-3 w-3 rounded-full ${i <= step ? "bg-green-600" : "bg-stone-300"}`} />
+            <li key={s} className={`flex shrink-0 flex-col items-center gap-1 ${i <= step ? "font-semibold text-green-700" : "text-stone-400"}`}>
+              <div className={`h-3 w-3 rounded-full ${i <= step ? "bg-green-600" : "bg-stone-300"}`} />
               {STATUS_LABEL[s]}
             </li>
           ))}

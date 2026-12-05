@@ -148,14 +148,16 @@ export function LoginForm({
   return (
     <div>
       <div role="tablist" className="mb-5 flex rounded-full bg-green-950/5 p-1">
-        <button type="button" role="tab" aria-selected={tab === "login"} className={tabClass(tab === "login")} onClick={() => setTab("login")}>
+        <button type="button" role="tab" id="tab-login" aria-controls="panel-login" aria-selected={tab === "login"} tabIndex={tab === "login" ? 0 : -1} className={tabClass(tab === "login")} onClick={() => setTab("login")}>
           Log in
         </button>
-        <button type="button" role="tab" aria-selected={tab === "signup"} className={tabClass(tab === "signup")} onClick={() => setTab("signup")}>
+        <button type="button" role="tab" id="tab-signup" aria-controls="panel-signup" aria-selected={tab === "signup"} tabIndex={tab === "signup" ? 0 : -1} className={tabClass(tab === "signup")} onClick={() => setTab("signup")}>
           Sign up
         </button>
       </div>
-      {tab === "login" ? <SignInForm next={next} mode="customer" /> : <SignUpForm next={next} />}
+      <div role="tabpanel" id={tab === "login" ? "panel-login" : "panel-signup"} aria-labelledby={tab === "login" ? "tab-login" : "tab-signup"}>
+        {tab === "login" ? <SignInForm next={next} mode="customer" /> : <SignUpForm next={next} />}
+      </div>
       <div className="mt-6 border-t border-green-950/10 pt-4 text-center">
         <Link
           href="/admin/login"

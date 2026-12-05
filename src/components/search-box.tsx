@@ -9,9 +9,10 @@ export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
-  // Searching always happens on the "All products" page
-  const onHome = pathname === "/shop";
-  const initial = onHome ? (sp.get("q") ?? "") : "";
+  // Search stays on the current category. From any other page it opens All products.
+  const onList = pathname === "/shop" || pathname.startsWith("/category/");
+  const base = pathname.startsWith("/category/") ? pathname : "/shop";
+  const initial = onList ? (sp.get("q") ?? "") : "";
 
   const [value, setValue] = useState(initial);
   const [pending, start] = useTransition();
@@ -29,11 +30,11 @@ export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
       return;
     }
     const term = value.trim();
-    if (!onHome && !term) return;
+    if (!onList && !term) return;
     const t = setTimeout(() => {
-      const href = term ? `/shop?q=${encodeURIComponent(term)}` : "/shop";
+      const href = term ? `${base}?q=${encodeURIComponent(term)}` : base;
       start(() => {
-        if (onHome) router.replace(href, { scroll: false });
+        if (onList) router.replace(href, { scroll: false });
         else router.push(href);
       });
     }, 280);

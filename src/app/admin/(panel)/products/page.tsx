@@ -4,13 +4,16 @@ import { StockSelect } from "@/components/stock-select";
 import { qtyLabel, type UnitName } from "@/lib/format";
 import { requireOwnerPage } from "@/lib/session";
 
-const input = "rounded-lg border border-stone-300 bg-white px-2 py-1.5";
+const input =
+  "rounded-xl border border-green-950/15 bg-white px-3 py-2 outline-none focus:border-green-900 focus:ring-2 focus:ring-green-900/15";
 
 const STEP = 30;
 
 export default async function AdminProducts(props: PageProps<"/admin/products">) {
   await requireOwnerPage();
   const sp = await props.searchParams;
+  const saved = typeof sp.saved === "string" ? sp.saved.slice(0, 200) : "";
+  const error = typeof sp.error === "string" ? sp.error.slice(0, 200) : "";
   const q = (typeof sp.q === "string" ? sp.q : "").trim();
   const limit = Math.min(Math.max(Number(typeof sp.limit === "string" ? sp.limit : "") || STEP, STEP), 600);
 
@@ -42,6 +45,16 @@ export default async function AdminProducts(props: PageProps<"/admin/products">)
   return (
     <div className="space-y-6">
       <h1 className="font-display text-3xl font-medium text-green-950">Products & today&apos;s stock</h1>
+      {saved && (
+        <p role="status" className="rounded-xl bg-green-100 p-3 text-sm font-medium text-green-900">
+          ✓ {saved}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700">
+          {error}
+        </p>
+      )}
 
       <form action="/admin/products" className="flex gap-2">
         <input
@@ -50,7 +63,7 @@ export default async function AdminProducts(props: PageProps<"/admin/products">)
           placeholder="Search products or categories…"
           className={`${input} flex-1`}
         />
-        <button className="rounded-lg bg-stone-800 px-4 py-1.5 font-semibold text-white">Search</button>
+        <button className="rounded-full bg-green-900 px-5 py-2 font-semibold text-white">Search</button>
         {(q || nosize) && (
           <a href="/admin/products" className="rounded-lg border px-4 py-1.5 font-semibold">
             Clear

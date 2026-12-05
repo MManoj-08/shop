@@ -18,8 +18,15 @@ export function ProductBuy({
 }) {
   const { add, lines, setQty } = useCart();
   const [selected, setSelected] = useState(variants[0].id);
+  const [notice, setNotice] = useState("");
   const v = variants.find((x) => x.id === selected)!;
   const inCart = lines.find((l) => l.variantId === v.id)?.qty ?? 0;
+
+  function addOne() {
+    add({ variantId: v.id, name, label: v.label, pricePaise: v.pricePaise, slug });
+    setNotice(`${name} added to cart`);
+    window.setTimeout(() => setNotice(""), 2000);
+  }
 
   return (
     <div className="space-y-2.5">
@@ -49,9 +56,7 @@ export function ProductBuy({
           </span>
         ) : inCart === 0 ? (
           <button
-            onClick={() =>
-              add({ variantId: v.id, name, label: v.label, pricePaise: v.pricePaise, slug })
-            }
+            onClick={addOne}
             className="rounded-full bg-green-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-green-700 active:scale-95"
           >
             Add
@@ -76,6 +81,10 @@ export function ProductBuy({
           </div>
         )}
       </div>
+      <p role="status" className="sr-only">
+        {notice}
+      </p>
+      {notice && <p className="text-xs font-medium text-green-700">{notice}</p>}
     </div>
   );
 }

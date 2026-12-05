@@ -47,7 +47,11 @@ export function DeliveryChecker() {
       >
         📍 {pending ? "Checking…" : "Check if we deliver to you"}
       </button>
-      {msg && <p className={`max-w-sm rounded-2xl px-4 py-2.5 text-sm font-medium ${tone}`}>{msg.text}</p>}
+      {msg && (
+        <p role="status" className={`max-w-sm rounded-2xl px-4 py-2.5 text-sm font-medium ${tone}`}>
+          {msg.text}
+        </p>
+      )}
     </div>
   );
 }

@@ -29,26 +29,36 @@ export function upiLink(orderNumber: number, amountPaise: number) {
 // Cancels orders whose payment deadline passed without any payment reference. It runs
 // whenever an order page is opened, so no timer or background job is needed.
 export async function expireUnpaidOrders() {
-  const stale = await db.payment.findMany({
-    where: {
-      status: "PENDING",
-      utr: null,
-      payBy: { lt: new Date() },
-      order: { paymentMethod: "ONLINE", status: "PLACED" },
-    },
-    select: { id: true, orderId: true },
-  });
-  if (stale.length === 0) return 0;
-  await db.$transaction([
-    db.order.updateMany({
-      where: { id: { in: stale.map((p) => p.orderId) }, status: "PLACED" },
-      data: { status: "CANCELLED" },
-    }),
-    // only payments that are still unpaid and have no reference: one submitted a moment ago is kept
-    db.payment.updateMany({
-      where: { id: { in: stale.map((p) => p.id) }, status: "PENDING", utr: null },
+  const now = new Date();
+  // Lock the unpaid rows first. A UTR saved in the same moment waits, then this query
+  // no longer sees that payment, so a paid order is not cancelled.
+  return db.$transaction(async (tx) => {
+    const stale = await tx.$queryRaw<{ id: string; orderId: string }[]>`
+      SELECT p.id, p."orderId" AS "orderId"
+      FROM "Payment" p
+      INNER JOIN "Order" o ON o.id = p."orderId"
+      WHERE p.status = 'PENDING'::"PaymentStatus"
+        AND p.utr IS NULL
+        AND p."payBy" < ${now}
+        AND o.status = 'PLACED'::"OrderStatus"
+        AND o."paymentMethod" = 'ONLINE'::"PaymentMethod"
+      FOR UPDATE OF p
+    `;
+    if (stale.length === 0) return 0;
+    const ids = stale.map((p) => p.id);
+    const orderIds = stale.map((p) => p.orderId);
+    await tx.payment.updateMany({
+      where: { id: { in: ids }, status: "PENDING", utr: null },
       data: { status: "FAILED" },
-    }),
-  ]);
-  return stale.length;
+    });
+    await tx.order.updateMany({
+      where: {
+        id: { in: orderIds },
+        status: "PLACED",
+        payment: { is: { status: "FAILED", utr: null } },
+      },
+      data: { status: "CANCELLED" },
+    });
+    return stale.length;
+  });
 }

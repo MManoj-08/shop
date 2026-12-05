@@ -8,12 +8,17 @@ type Slide = { src: string; alt: string; label: string; note: string; bg: string
 export function HeroCarousel({ slides, intervalMs = 4000 }: { slides: Slide[]; intervalMs?: number }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
-    if (paused) return;
+    setReduceMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+
+  useEffect(() => {
+    if (paused || reduceMotion) return;
     const t = setInterval(() => setI((n) => (n + 1) % slides.length), intervalMs);
     return () => clearInterval(t);
-  }, [paused, slides.length, intervalMs]);
+  }, [paused, reduceMotion, slides.length, intervalMs]);
 
   const current = slides[i];
 

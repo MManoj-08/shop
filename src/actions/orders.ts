@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { istDeliveryDate, istHour } from "@/lib/admin";
 import { distanceKm } from "@/lib/geo";
 import { getCurrentUser } from "@/lib/session";
 import { payDeadline, upiConfig } from "@/lib/payments";
@@ -17,8 +18,8 @@ const inputSchema = z.object({
     landmark: z.string().trim().max(100).optional(),
     area: z.string().trim().min(2, "Please enter your area or locality.").max(80),
     pincode: z.string().regex(/^\d{6}$/, "Enter a 6-digit PIN code"),
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
   }),
   slotId: z.string(),
   day: z.enum(["today", "tomorrow"]),
@@ -44,8 +45,23 @@ export async function placeOrder(raw: unknown): Promise<CheckoutResult> {
   const zone = await db.deliveryZone.findFirst();
   if (!zone) return { ok: false, error: "Delivery is not set up yet." };
 
+  // GPS is optional. A typed address is looked up on the server, then checked the same way.
+  let lat = address.lat;
+  let lng = address.lng;
+  if (lat == null || lng == null) {
+    const found = await locateAddress(`${address.line1}, ${address.area}, ${address.pincode}, India`);
+    if (!found) {
+      return {
+        ok: false,
+        error: "We could not place that address on the map. Check the area and PIN code, or use your current location.",
+      };
+    }
+    lat = found.lat;
+    lng = found.lng;
+  }
+
   // 1. Delivery radius check (server-side, never trust the browser)
-  const km = distanceKm(zone.shopLat, zone.shopLng, address.lat, address.lng);
+  const km = distanceKm(zone.shopLat, zone.shopLng, lat, lng);
   if (km > zone.radiusKm) {
     return {
       ok: false,
@@ -91,17 +107,25 @@ export async function placeOrder(raw: unknown): Promise<CheckoutResult> {
   // 3. Slot
   const slot = await db.deliverySlot.findFirst({ where: { id: slotId, active: true } });
   if (!slot) return { ok: false, error: "Please choose a delivery slot." };
-  const deliveryDate = new Date();
-  if (day === "tomorrow") deliveryDate.setDate(deliveryDate.getDate() + 1);
-  else if (new Date().getHours() >= slot.endHour) {
+  const now = new Date();
+  if (day === "today" && istHour(now) >= slot.endHour) {
     return { ok: false, error: "That slot has already passed today. Choose another." };
   }
+  const deliveryDate = istDeliveryDate(day, now);
 
   // 4. Create everything together
   try {
     const order = await db.$transaction(async (tx) => {
       const addr = await tx.address.create({
-        data: { ...address, userId: user.id },
+        data: {
+          line1: address.line1,
+          landmark: address.landmark,
+          area: address.area,
+          pincode: address.pincode,
+          lat,
+          lng,
+          userId: user.id,
+        },
       });
       return tx.order.create({
         data: {
@@ -121,5 +145,44 @@ export async function placeOrder(raw: unknown): Promise<CheckoutResult> {
     return { ok: true, orderId: order.id, number: order.number };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not place order" };
+  }
+}
+
+// Current prices for the cart, so the page can show a change before checkout.
+export async function quoteCart(variantIds: string[]) {
+  const ids = [...new Set(variantIds)].filter((id) => id.length > 0 && id.length < 40).slice(0, 60);
+  if (ids.length === 0) return [];
+  const variants = await db.productVariant.findMany({
+    where: { id: { in: ids } },
+    include: { product: { select: { imageUrl: true, inStock: true, active: true } } },
+  });
+  return variants.map((v) => ({
+    variantId: v.id,
+    pricePaise: v.pricePaise,
+    inStock: v.product.active && v.product.inStock,
+    imageUrl: v.product.imageUrl,
+  }));
+}
+
+// OpenStreetMap lookup for a typed delivery address. Not exported to the browser as its own action.
+async function locateAddress(query: string): Promise<{ lat: number; lng: number } | null> {
+  const q = query.trim().slice(0, 200);
+  if (q.length < 8) return null;
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.search = new URLSearchParams({ format: "jsonv2", q, limit: "1", countrycodes: "in" }).toString();
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "KudlaSantheCheckout/1.0" },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const row = ((await res.json()) as { lat?: string; lon?: string }[])[0];
+    const lat = Number(row?.lat);
+    const lng = Number(row?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return { lat, lng };
+  } catch {
+    return null;
   }
 }

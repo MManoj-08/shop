@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { guessAddress } from "@/actions/geocode";
@@ -8,6 +9,7 @@ import { useCart } from "@/components/cart";
 import { rupees } from "@/lib/format";
 
 type Props = {
+  nowHour: number;
   slots: { id: string; label: string; endHour: number }[];
   zone: {
     radiusKm: number;
@@ -18,10 +20,11 @@ type Props = {
 };
 
 const input = "w-full rounded-xl border border-green-950/15 bg-white px-4 py-3 outline-none transition focus:border-green-900 focus:ring-2 focus:ring-green-900/15";
+const labelCls = "mb-1 block text-sm font-medium text-stone-600";
 const card = "space-y-3 rounded-2xl border border-green-950/10 bg-white p-5";
 const h2 = "font-display text-xl font-medium text-green-950";
 
-export function CheckoutForm({ slots, zone }: Props) {
+export function CheckoutForm({ slots, zone, nowHour }: Props) {
   const router = useRouter();
   const { lines, subtotalPaise, clear, ready } = useCart();
   const [pending, start] = useTransition();
@@ -31,8 +34,11 @@ export function CheckoutForm({ slots, zone }: Props) {
   // Exact GPS point: sent with the order and saved in the database, never shown on screen
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [addr, setAddr] = useState({ line1: "", landmark: "", area: "", pincode: "" });
-  const [day, setDay] = useState<"today" | "tomorrow">("tomorrow");
-  const [slotId, setSlotId] = useState(slots[0]?.id ?? "");
+  const todayOpen = slots.some((s) => s.endHour > nowHour);
+  const [day, setDay] = useState<"today" | "tomorrow">(todayOpen ? "today" : "tomorrow");
+  const [slotId, setSlotId] = useState(
+    (todayOpen ? slots.find((s) => s.endHour > nowHour) : slots[0])?.id ?? "",
+  );
 
   const fee =
     zone.freeAbovePaise != null && subtotalPaise >= zone.freeAbovePaise ? 0 : zone.feePaise;
@@ -79,10 +85,6 @@ export function CheckoutForm({ slots, zone }: Props) {
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
-    if (!coords) {
-      setError("Please tap “Use my current location” so we can check delivery distance.");
-      return;
-    }
     start(async () => {
       const res = await placeOrder({
         items: lines.map((l) => ({ variantId: l.variantId, qty: l.qty })),
@@ -91,8 +93,7 @@ export function CheckoutForm({ slots, zone }: Props) {
           landmark: addr.landmark || undefined,
           area: addr.area,
           pincode: addr.pincode,
-          lat: coords.lat,
-          lng: coords.lng,
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         },
         slotId,
         day,
@@ -107,7 +108,16 @@ export function CheckoutForm({ slots, zone }: Props) {
   }
 
   if (!ready) return <p className="text-stone-500">Loading…</p>;
-  if (lines.length === 0) return <p>Your cart is empty.</p>;
+  if (lines.length === 0) {
+    return (
+      <div className="space-y-4">
+        <p className="text-stone-600">Your cart is empty.</p>
+        <Link href="/shop" className="inline-block rounded-full bg-green-900 px-7 py-3 font-semibold text-white hover:bg-green-700">
+          Start shopping
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={submit} className="space-y-5">
@@ -123,48 +133,63 @@ export function CheckoutForm({ slots, zone }: Props) {
             {locating ? "📍 Finding you…" : coords ? "📍 Update my location" : "📍 Use my current location"}
           </button>
           <p role="status" className="mt-2 text-sm text-stone-600">
-            {geoMsg || "Tap the button at your delivery address and we will fill in the details for you."}
+            {geoMsg || "Use your location to fill this in, or type the address. We check the distance either way."}
           </p>
         </div>
-        <input
-          name="line1"
-          value={addr.line1}
-          onChange={setField("line1")}
-          placeholder="House / flat no., street"
-          className={input}
-          required
-          minLength={3}
-        />
-        <input
-          name="landmark"
-          value={addr.landmark}
-          onChange={setField("landmark")}
-          placeholder="Landmark (optional)"
-          className={input}
-        />
-        <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label htmlFor="line1" className={labelCls}>House / flat no., street</label>
           <input
-            name="area"
-            value={addr.area}
-            onChange={setField("area")}
-            placeholder="Area / locality"
+            id="line1"
+            name="line1"
+            value={addr.line1}
+            onChange={setField("line1")}
+            autoComplete="address-line1"
             className={input}
             required
-            minLength={2}
-          />
-          <input
-            name="pincode"
-            value={addr.pincode}
-            onChange={setField("pincode")}
-            inputMode="numeric"
-            maxLength={6}
-            placeholder="PIN code"
-            className={input}
-            required
+            minLength={3}
           />
         </div>
+        <div>
+          <label htmlFor="landmark" className={labelCls}>Landmark (optional)</label>
+          <input
+            id="landmark"
+            name="landmark"
+            value={addr.landmark}
+            onChange={setField("landmark")}
+            className={input}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label htmlFor="area" className={labelCls}>Area / locality</label>
+            <input
+              id="area"
+              name="area"
+              value={addr.area}
+              onChange={setField("area")}
+              autoComplete="address-level2"
+              className={input}
+              required
+              minLength={2}
+            />
+          </div>
+          <div>
+            <label htmlFor="pincode" className={labelCls}>PIN code</label>
+            <input
+              id="pincode"
+              name="pincode"
+              value={addr.pincode}
+              onChange={setField("pincode")}
+              inputMode="numeric"
+              autoComplete="postal-code"
+              maxLength={6}
+              className={input}
+              required
+            />
+          </div>
+        </div>
         <p className="text-xs text-stone-500">
-          You can change any of these. We use your location only to check that we deliver to you and to find your door.
+          You can change any of these. We use the spot only to check that we deliver to you and to find your door.
         </p>
       </section>
 
@@ -175,17 +200,25 @@ export function CheckoutForm({ slots, zone }: Props) {
             <button
               type="button"
               key={d}
-              onClick={() => setDay(d)}
+              onClick={() => {
+                setDay(d);
+                if (d === "today" && slots.find((s) => s.id === slotId && s.endHour <= nowHour)) {
+                  const next = slots.find((s) => s.endHour > nowHour);
+                  if (next) setSlotId(next.id);
+                }
+              }}
               className={`rounded-full border px-5 py-2 text-sm font-medium capitalize ${day === d ? "border-green-900 bg-green-900 text-white" : "border-green-950/15 bg-white"}`}
             >
               {d}
             </button>
           ))}
         </div>
-        <select value={slotId} onChange={(e) => setSlotId(e.target.value)} className={input}>
+        <label htmlFor="slot" className={labelCls}>Time slot</label>
+        <select id="slot" value={slotId} onChange={(e) => setSlotId(e.target.value)} className={input}>
           {slots.map((s) => (
-            <option key={s.id} value={s.id}>
+            <option key={s.id} value={s.id} disabled={day === "today" && s.endHour <= nowHour}>
               {s.label}
+              {day === "today" && s.endHour <= nowHour ? " (passed)" : ""}
             </option>
           ))}
         </select>
@@ -224,7 +257,7 @@ export function CheckoutForm({ slots, zone }: Props) {
         )}
       </section>
 
-      {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       <button
         disabled={pending || subtotalPaise < zone.minOrderPaise}

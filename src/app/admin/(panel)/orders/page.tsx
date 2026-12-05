@@ -74,12 +74,27 @@ export default async function AdminOrders(props: PageProps<"/admin/orders">) {
     return `/admin/orders${s ? `?${s}` : ""}`;
   };
 
-  const orders = await db.order.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: { user: true, address: true, slot: true, items: true, payment: true },
-  });
+  const page = Math.max(1, Math.floor(Number(typeof sp.page === "string" ? sp.page : "") || 1));
+  const PAGE = 50;
+  const [orders, total] = await Promise.all([
+    db.order.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PAGE,
+      take: PAGE,
+      include: { user: true, address: true, slot: true, items: true, payment: true },
+    }),
+    db.order.count({ where }),
+  ]);
+  const pageHref = (n: number) => {
+    const p = new URLSearchParams();
+    if (filter !== "all") p.set("filter", filter);
+    if (q) p.set("q", q);
+    if (date) p.set("date", date);
+    if (n > 1) p.set("page", String(n));
+    const s = p.toString();
+    return `/admin/orders${s ? `?${s}` : ""}`;
+  };
 
   return (
     <div className="space-y-3">
@@ -128,7 +143,23 @@ export default async function AdminOrders(props: PageProps<"/admin/orders">) {
         )}
       </form>
       {orders.length === 0 && <p className="text-stone-500">{filter === "all" && !q && !date ? "No orders yet." : "No orders match."}</p>}
-      {orders.length === 50 && <p className="text-xs text-stone-500">Showing the latest 50. Use the search to find older ones.</p>}
+      {total > PAGE && (
+        <p className="flex flex-wrap items-center gap-3 text-sm text-stone-600">
+          <span>
+            {(page - 1) * PAGE + 1}–{Math.min(page * PAGE, total)} of {total}
+          </span>
+          {page > 1 && (
+            <Link href={pageHref(page - 1)} className="font-semibold text-green-800 underline">
+              Newer
+            </Link>
+          )}
+          {page * PAGE < total && (
+            <Link href={pageHref(page + 1)} className="font-semibold text-green-800 underline">
+              Older
+            </Link>
+          )}
+        </p>
+      )}
       {orders.map((o) => {
         const next = NEXT[o.status];
         const pay = o.payment;

@@ -86,7 +86,7 @@ function CategoryCard({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={photo}
-          alt=""
+          alt={label}
           loading="lazy"
           referrerPolicy="no-referrer"
           className="absolute inset-x-6 top-5 h-[calc(100%-5.5rem)] w-[calc(100%-3rem)] object-contain mix-blend-multiply transition duration-500 group-hover:scale-105"

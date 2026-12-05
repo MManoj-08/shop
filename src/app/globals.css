@@ -106,5 +106,5 @@ details > summary::-webkit-details-marker { display: none; }
 details[open] .faq-plus { transform: rotate(45deg); }
 
 @media (prefers-reduced-motion: reduce) {
-  .floaty, .menu-in, .slide-up { animation: none; }
+  .floaty, .menu-in, .slide-up, .marquee-track { animation: none; }
 }

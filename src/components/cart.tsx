@@ -26,6 +26,7 @@ type CartCtx = {
   subtotalPaise: number;
   add: (line: Omit<CartLine, "qty">) => void;
   setQty: (variantId: string, qty: number) => void;
+  applyPrices: (updates: { variantId: string; pricePaise: number }[]) => void;
   clear: () => void;
   ready: boolean;
 };
@@ -72,6 +73,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const applyPrices = useCallback((updates: { variantId: string; pricePaise: number }[]) => {
+    setLines((prev) => {
+      let changed = false;
+      const next = prev.map((l) => {
+        const hit = updates.find((u) => u.variantId === l.variantId);
+        if (!hit || hit.pricePaise === l.pricePaise) return l;
+        changed = true;
+        return { ...l, pricePaise: hit.pricePaise };
+      });
+      return changed ? next : prev;
+    });
+  }, []);
+
   const clear = useCallback(() => setLines([]), []);
 
   const value = useMemo(
@@ -81,10 +95,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       subtotalPaise: lines.reduce((n, l) => n + l.qty * l.pricePaise, 0),
       add,
       setQty,
+      applyPrices,
       clear,
       ready,
     }),
-    [lines, add, setQty, clear, ready],
+    [lines, add, setQty, applyPrices, clear, ready],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

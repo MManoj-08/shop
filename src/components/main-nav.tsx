@@ -74,9 +74,9 @@ export function MainNav({ groups, account }: { groups: NavGroup[]; account?: Rea
   );
 
   return (
-    <div ref={root} className="flex flex-1 items-center justify-end min-[1400px]:justify-center">
+    <div ref={root} className="flex flex-1 items-center justify-end xl:justify-center">
       {/* ---------- Desktop ---------- */}
-      <nav aria-label="Main" className="hidden items-center gap-1 min-[1400px]:flex">
+      <nav aria-label="Main" className="hidden items-center gap-1 xl:flex">
         <Link href="/shop" onClick={close} className={cls(pathname === "/shop")}>
           All products
         </Link>
@@ -254,11 +254,11 @@ export function MainNav({ groups, account }: { groups: NavGroup[]; account?: Rea
       </nav>
 
       {/* ---------- Phones ---------- */}
-      <div className="min-[1400px]:hidden">
+      <div className="xl:hidden">
         <button
           onClick={() => setMobile((v) => !v)}
           aria-expanded={mobile}
-          aria-label="Open menu"
+          aria-label={mobile ? "Close menu" : "Open menu"}
           className="flex h-11 items-center gap-2 rounded-full border border-green-950/15 bg-white/60 px-3.5 text-sm font-semibold text-green-950"
         >
           <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">

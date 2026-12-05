@@ -20,7 +20,14 @@ export default async function OrdersPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="font-display text-3xl font-medium text-green-950">My orders</h1>
-      {orders.length === 0 && <p className="text-stone-500">No orders yet.</p>}
+      {orders.length === 0 && (
+        <div className="space-y-4">
+          <p className="text-stone-500">No orders yet.</p>
+          <Link href="/shop" className="inline-block rounded-full bg-green-900 px-7 py-3 font-semibold text-white hover:bg-green-700">
+            Start shopping
+          </Link>
+        </div>
+      )}
       <ul className="space-y-3">
         {orders.map((o) => {
           const { lines, unavailable } = reorderLines(o.items);

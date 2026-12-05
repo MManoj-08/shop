@@ -117,6 +117,34 @@ export async function ProductBrowser({
       </aside>
 
       <div>
+        <div className="mb-3 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+          <Link href={sideHref("/shop")} className={`${chip(basePath === "/shop")} shrink-0`}>
+            All
+          </Link>
+          {nav.map((g) => {
+            const on = activeSlug === g.slug || g.children.some((c) => c.slug === activeSlug);
+            return (
+              <Link key={g.slug} href={sideHref(`/category/${g.slug}`)} className={`${chip(on)} shrink-0`}>
+                {g.nameEn}
+              </Link>
+            );
+          })}
+        </div>
+        {nav
+          .filter((g) => activeSlug === g.slug || g.children.some((c) => c.slug === activeSlug))
+          .flatMap((g) => g.children)
+          .length > 0 && (
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+            {nav
+              .filter((g) => activeSlug === g.slug || g.children.some((c) => c.slug === activeSlug))
+              .flatMap((g) => g.children)
+              .map((c) => (
+                <Link key={c.slug} href={sideHref(`/category/${c.slug}`)} className={`${chip(activeSlug === c.slug)} shrink-0`}>
+                  {c.nameEn}
+                </Link>
+              ))}
+          </div>
+        )}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm">
           <p className="text-stone-600">
             {q && <span className="font-semibold text-stone-900">Results for “{q}” · </span>}

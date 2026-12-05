@@ -9,6 +9,15 @@ const DAY_MS = 86_400_000;
 export function istDayStart(d: Date = new Date()): Date {
   return new Date(Math.floor((d.getTime() + IST_MS) / DAY_MS) * DAY_MS - IST_MS);
 }
+/** Clock hour in India (0–23), whatever time zone the server uses. */
+export function istHour(d: Date = new Date()): number {
+  return new Date(d.getTime() + IST_MS).getUTCHours();
+}
+/** Midnight IST for the delivery day the customer picked. */
+export function istDeliveryDate(day: "today" | "tomorrow", from: Date = new Date()): Date {
+  const start = istDayStart(from);
+  return day === "tomorrow" ? new Date(start.getTime() + DAY_MS) : start;
+}
 /** "2026-11-24": the IST calendar day of `d`, used to group orders by day. */
 export const istDayKey = (d: Date) => new Date(d.getTime() + IST_MS).toISOString().slice(0, 10);
 export const daysAgo = (n: number, from: Date = istDayStart()) => new Date(from.getTime() - n * DAY_MS);
